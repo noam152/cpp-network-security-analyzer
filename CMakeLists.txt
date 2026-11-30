@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(network_core STATIC
     src/ethernet.cpp
     src/ipv4.cpp
+    src/tcp.cpp
 )
 
 target_include_directories(network_core PUBLIC include)
@@ -45,3 +46,11 @@ add_executable(ipv4_tests
 target_link_libraries(ipv4_tests PRIVATE network_core)
 
 add_test(NAME IPv4Tests COMMAND ipv4_tests)
+
+add_executable(tcp_tests
+    tests/tcp_test.cpp
+)
+
+target_link_libraries(tcp_tests PRIVATE network_core)
+
+add_test(NAME TCPTests COMMAND tcp_tests)
