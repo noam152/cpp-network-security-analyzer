@@ -1,7 +1,7 @@
 #include "capture/pcap.hpp"
 #include "network/packet.hpp"
 
-#include <chrono>
+#include <stdexcept>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -22,24 +22,35 @@ using capture::ReadStatus;
 
 void require(bool condition, std::string_view message) {
     if (!condition) {
-        std::cerr << "Test failed: " << message << '\n';
-        std::exit(EXIT_FAILURE);
+        throw std::runtime_error(std::string(message));
     }
 }
 
+class TemporaryDirectory {
+public:
+    TemporaryDirectory()
+        : path_((std::filesystem::temp_directory_path() / "network_analyzer_XXXXXX").string()) {
+        require(::mkdtemp(path_.data()) != nullptr, "Cannot create private temporary directory");
+    }
+
+    TemporaryDirectory(const TemporaryDirectory&) = delete;
+    TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
+
+    ~TemporaryDirectory() {
+        std::error_code error;
+        std::filesystem::remove_all(path_, error);
+    }
+
+    const std::string& path() const noexcept { return path_; }
+
+private:
+    std::string path_;
+};
+
 class TemporaryFile {
 public:
-    explicit TemporaryFile(const Bytes& data) {
-        const auto timestamp =
-            std::chrono::steady_clock::now()
-                .time_since_epoch()
-                .count();
-
-        path_ = std::filesystem::temp_directory_path() /
-            ("network_analyzer_" +
-             std::to_string(timestamp) + "_" +
-             std::to_string(counter_++) + ".pcap");
-
+    explicit TemporaryFile(const Bytes& data)
+        : path_(std::filesystem::path(directory_.path()) / "capture.pcap") {
         std::ofstream file(path_, std::ios::binary);
 
         require(file.is_open(), "Cannot create temporary file");
@@ -56,11 +67,6 @@ public:
         require(file.good(), "Cannot write temporary file");
     }
 
-    ~TemporaryFile() {
-        std::error_code error;
-        std::filesystem::remove(path_, error);
-    }
-
     TemporaryFile(const TemporaryFile&) = delete;
     TemporaryFile& operator=(const TemporaryFile&) = delete;
 
@@ -69,9 +75,8 @@ public:
     }
 
 private:
+    TemporaryDirectory directory_;
     std::filesystem::path path_;
-
-    inline static std::size_t counter_ = 0;
 };
 
 void append_uint16(
@@ -694,7 +699,7 @@ void test_packet_parser_integration() {
 
 }
 
-int main() {
+int main() try {
     test_fcs_metadata();
     test_all_pcap_formats();
     test_multiple_packets();
@@ -719,4 +724,7 @@ int main() {
     std::cout << "All PCAP tests passed.\n";
 
     return EXIT_SUCCESS;
+} catch (const std::exception& error) {
+    std::cerr << "Test failed: " << error.what() << '\n';
+    return EXIT_FAILURE;
 }

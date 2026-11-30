@@ -99,3 +99,9 @@ add_executable(statistics_tests
 target_link_libraries(statistics_tests PRIVATE network_core)
 
 add_test(NAME StatisticsTests COMMAND statistics_tests)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME CLIIntegrationTests
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.py"
+            "$<TARGET_FILE:network_analyzer>" "${PROJECT_VERSION}"
+)
