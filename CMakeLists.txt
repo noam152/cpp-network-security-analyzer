@@ -17,6 +17,7 @@ add_library(network_core STATIC
     src/icmp.cpp
     src/packet.cpp
     src/pcap.cpp
+    src/statistics.cpp
 )
 
 target_include_directories(network_core PUBLIC include)
@@ -90,3 +91,11 @@ add_executable(pcap_tests
 target_link_libraries(pcap_tests PRIVATE network_core)
 
 add_test(NAME PCAPTests COMMAND pcap_tests)
+
+add_executable(statistics_tests
+    tests/statistics_test.cpp
+)
+
+target_link_libraries(statistics_tests PRIVATE network_core)
+
+add_test(NAME StatisticsTests COMMAND statistics_tests)
