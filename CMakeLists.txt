@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(network_core STATIC
+    src/detector.cpp
     src/ethernet.cpp
     src/ipv4.cpp
     src/tcp.cpp
@@ -105,3 +106,21 @@ add_test(NAME CLIIntegrationTests
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.py"
             "$<TARGET_FILE:network_analyzer>" "${PROJECT_VERSION}"
 )
+
+add_executable(security_foundation_tests
+    tests/security_foundation_test.cpp
+)
+
+target_link_libraries(
+    security_foundation_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME SecurityFoundationTests
+    COMMAND security_foundation_tests
+)
+
+add_executable(detector_tests tests/detector_test.cpp)
+target_link_libraries(detector_tests PRIVATE network_core)
+add_test(NAME DetectorTests COMMAND detector_tests)
