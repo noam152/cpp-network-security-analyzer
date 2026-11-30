@@ -16,6 +16,7 @@ add_library(network_core STATIC
     src/udp.cpp
     src/icmp.cpp
     src/packet.cpp
+    src/pcap.cpp
 )
 
 target_include_directories(network_core PUBLIC include)
@@ -81,3 +82,11 @@ add_executable(packet_tests
 target_link_libraries(packet_tests PRIVATE network_core)
 
 add_test(NAME PacketTests COMMAND packet_tests)
+
+add_executable(pcap_tests
+    tests/pcap_test.cpp
+)
+
+target_link_libraries(pcap_tests PRIVATE network_core)
+
+add_test(NAME PCAPTests COMMAND pcap_tests)
