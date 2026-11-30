@@ -9,14 +9,30 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(network_analyzer
-    src/main.cpp
+add_library(network_core STATIC
+    src/ethernet.cpp
 )
 
-target_include_directories(network_analyzer PRIVATE include)
+target_include_directories(network_core PUBLIC include)
 
-target_compile_options(network_analyzer PRIVATE
+target_compile_options(network_core PRIVATE
     -Wall
     -Wextra
     -Wpedantic
 )
+
+add_executable(network_analyzer
+    src/main.cpp
+)
+
+target_link_libraries(network_analyzer PRIVATE network_core)
+
+enable_testing()
+
+add_executable(ethernet_tests
+    tests/ethernet_test.cpp
+)
+
+target_link_libraries(ethernet_tests PRIVATE network_core)
+
+add_test(NAME EthernetTests COMMAND ethernet_tests)
