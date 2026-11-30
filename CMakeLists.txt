@@ -15,6 +15,7 @@ add_library(network_core STATIC
     src/tcp.cpp
     src/udp.cpp
     src/icmp.cpp
+    src/packet.cpp
 )
 
 target_include_directories(network_core PUBLIC include)
@@ -72,3 +73,11 @@ add_executable(icmp_tests
 target_link_libraries(icmp_tests PRIVATE network_core)
 
 add_test(NAME ICMPTests COMMAND icmp_tests)
+
+add_executable(packet_tests
+    tests/packet_test.cpp
+)
+
+target_link_libraries(packet_tests PRIVATE network_core)
+
+add_test(NAME PacketTests COMMAND packet_tests)
