@@ -1,0 +1,14 @@
+# Build artifacts
+build/
+cmake-build-*/
+*.o
+*.out
+*.exe
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Debug artifacts
+*.core
+core
