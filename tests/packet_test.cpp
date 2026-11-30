@@ -191,7 +191,7 @@ void test_invalid_ethernet() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidEthernet,
+        packet.status() == network::ParseStatus::InvalidEthernet,
         "Expected InvalidEthernet"
     );
 
@@ -209,7 +209,7 @@ void test_unsupported_ether_type() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::UnsupportedEtherType,
+        packet.status() == network::ParseStatus::UnsupportedEtherType,
         "Expected UnsupportedEtherType"
     );
 
@@ -225,7 +225,7 @@ void test_invalid_ipv4() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidIPv4,
+        packet.status() == network::ParseStatus::InvalidIPv4,
         "Expected InvalidIPv4"
     );
 
@@ -244,7 +244,7 @@ void test_fragmented_ipv4() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::FragmentedIPv4,
+        packet.status() == network::ParseStatus::FragmentedIPv4,
         "Expected FragmentedIPv4"
     );
 
@@ -267,7 +267,7 @@ void test_nonzero_fragment_offset() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::FragmentedIPv4,
+        packet.status() == network::ParseStatus::FragmentedIPv4,
         "Nonzero fragment offset must be detected"
     );
 }
@@ -277,7 +277,7 @@ void test_unsupported_ip_protocol() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::UnsupportedIPProtocol,
+        packet.status() == network::ParseStatus::UnsupportedIPProtocol,
         "Expected UnsupportedIPProtocol"
     );
 
@@ -294,7 +294,7 @@ void test_invalid_tcp() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidTCP,
+        packet.status() == network::ParseStatus::InvalidTCP,
         "Expected InvalidTCP"
     );
 
@@ -311,7 +311,7 @@ void test_invalid_udp() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidUDP,
+        packet.status() == network::ParseStatus::InvalidUDP,
         "Expected InvalidUDP"
     );
 }
@@ -321,7 +321,7 @@ void test_invalid_icmp() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidICMP,
+        packet.status() == network::ParseStatus::InvalidICMP,
         "Expected InvalidICMP"
     );
 }
@@ -352,7 +352,7 @@ void test_padding_cannot_complete_transport_header() {
     const auto packet = network::parse_packet(frame);
 
     require(
-        packet.status == network::ParseStatus::InvalidTCP,
+        packet.status() == network::ParseStatus::InvalidTCP,
         "Trailing bytes must not complete TCP header"
     );
 }
@@ -394,13 +394,38 @@ void test_all_truncated_frames() {
                 : network::ParseStatus::InvalidIPv4;
 
         require(!packet.is_valid(), "Truncated frame must be rejected");
-        require(packet.status == expected, "Incorrect truncation status");
+        require(packet.status() == expected, "Incorrect truncation status");
 
         require(
             std::holds_alternative<std::monostate>(packet.transport),
             "Truncated frame must not contain transport header"
         );
     }
+}
+
+void test_capture_boundaries() {
+    auto frame = make_frame(6, make_tcp_segment());
+    const auto prefix = [&](std::size_t size) {
+        return network::parse_packet(std::span{frame}.first(size), frame.size());
+    };
+    for (std::size_t size = 0; size < frame.size(); ++size) {
+        const auto packet = prefix(size);
+        require(packet.status() == network::ParseStatus::InsufficientCapture, "Missing capture");
+        require(packet.ethernet.has_value() == (size >= 14), "Ethernet retention");
+        require(packet.ipv4.has_value() == (size >= 34), "IPv4 retention");
+    }
+    frame[46] = 0x40;
+    require(prefix(47).status() == network::ParseStatus::InvalidTCP, "Bad captured TCP offset");
+    frame[24] ^= 1;
+    require(prefix(34).status() == network::ParseStatus::InvalidIPv4, "Bad captured checksum");
+    frame[14] = 0x65;
+    require(prefix(15).status() == network::ParseStatus::InvalidIPv4, "Bad captured version");
+
+    frame = make_frame(17, make_udp_datagram());
+    frame.resize(frame.size() + 6, 0);
+    require(prefix(frame.size() - 6).is_valid(), "Only padding missing");
+    frame[39] = 7;
+    require(prefix(40).status() == network::ParseStatus::InvalidUDP, "Bad captured UDP length");
 }
 
 void test_result_owns_parsed_data() {
@@ -438,6 +463,7 @@ int main() {
     test_padding_cannot_complete_transport_header();
     test_ipv4_options();
     test_all_truncated_frames();
+    test_capture_boundaries();
     test_result_owns_parsed_data();
 
     std::cout << "All packet integration tests passed.\n";

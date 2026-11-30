@@ -22,7 +22,9 @@ enum class ParseStatus {
     UnsupportedIPProtocol,
     InvalidTCP,
     InvalidUDP,
-    InvalidICMP
+    InvalidICMP,
+    InsufficientCapture,
+    InvalidResult
 };
 
 using TransportHeader = std::variant<
@@ -33,7 +35,10 @@ using TransportHeader = std::variant<
 >;
 
 struct ParsedPacket {
-    ParseStatus status;
+    ParsedPacket() = default;
+    explicit ParsedPacket(ParseStatus state) noexcept : state_(state) {}
+
+    [[nodiscard]] ParseStatus status() const noexcept;
 
     std::optional<EthernetHeader> ethernet;
     std::optional<IPv4Header> ipv4;
@@ -41,12 +46,20 @@ struct ParsedPacket {
     TransportHeader transport;
 
     [[nodiscard]] bool is_valid() const noexcept {
-        return status == ParseStatus::Success;
+        return status() == ParseStatus::Success;
     }
+
+private:
+    ParseStatus state_ = ParseStatus::InvalidResult;
+    friend ParsedPacket parse_packet(std::span<const std::uint8_t>, std::size_t);
 };
 
 [[nodiscard]] ParsedPacket parse_packet(
     std::span<const std::uint8_t> frame
+);
+
+[[nodiscard]] ParsedPacket parse_packet(
+    std::span<const std::uint8_t> frame, std::size_t original_length
 );
 
 }

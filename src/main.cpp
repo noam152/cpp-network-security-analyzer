@@ -134,6 +134,8 @@ void print_statistics(
 
     std::cout << "\nUnparsed packet breakdown:\n";
 
+    print_metric("Insufficient capture:", stats.insufficient_capture);
+    print_metric("Invalid parse result:", stats.invalid_results);
     print_metric("Invalid Ethernet:", stats.invalid_ethernet);
 
     print_metric(
@@ -200,7 +202,7 @@ int analyze_file(const char* filename) {
         const auto& captured = *result.packet;
 
         const auto parsed =
-            network::parse_packet(captured.data);
+            network::parse_packet(captured.data, captured.original_length);
 
         statistics.record(captured, parsed);
     }

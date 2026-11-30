@@ -21,7 +21,7 @@ void PacketStatistics::record(
         ++ethernet_packets;
     }
 
-    if (parsed.ipv4.has_value()) {
+    if (parsed.ethernet && parsed.ipv4) {
         ++ipv4_packets;
     }
 
@@ -48,7 +48,13 @@ void PacketStatistics::record(
         ++unparsed_packets;
     }
 
-    switch (parsed.status) {
+    switch (parsed.status()) {
+        case network::ParseStatus::InsufficientCapture:
+            ++insufficient_capture;
+            break;
+        case network::ParseStatus::InvalidResult:
+            ++invalid_results;
+            break;
         case network::ParseStatus::Success:
             break;
 

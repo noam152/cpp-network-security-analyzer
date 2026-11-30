@@ -41,8 +41,7 @@ ParsedPacket make_parsed_packet(
     ParseStatus status,
     std::uint8_t protocol = 6
 ) {
-    ParsedPacket packet{};
-    packet.status = status;
+    ParsedPacket packet{status};
 
     if (status == ParseStatus::InvalidEthernet) {
         return packet;
@@ -90,7 +89,7 @@ ParsedPacket make_parsed_packet(
 std::uint64_t count_unparsed_statuses(
     const PacketStatistics& stats
 ) {
-    return stats.invalid_ethernet
+    return stats.insufficient_capture + stats.invalid_results + stats.invalid_ethernet
         + stats.unsupported_ether_type
         + stats.invalid_ipv4
         + stats.fragmented_ipv4
@@ -150,6 +149,22 @@ void check_invariants(const PacketStatistics& stats) {
         stats.success_rate() <= 100.0,
         "Success rate outside valid range"
     );
+}
+
+void test_inconsistent_results() {
+    PacketStatistics stats;
+    ParsedPacket empty;
+    require(!empty.is_valid(), "Default result cannot succeed");
+    stats.record(make_capture(), empty);
+    auto packet = make_parsed_packet(ParseStatus::Success, 6);
+    packet.transport = network::UDPHeader{};
+    require(!packet.is_valid(), "Transport mismatch");
+    stats.record(make_capture(), packet);
+    packet.ethernet.reset();
+    stats.record(make_capture(), packet);
+    stats.record(make_capture(10, 60), ParsedPacket{ParseStatus::InsufficientCapture});
+    require(stats.invalid_results == 3 && stats.insufficient_capture == 1, "Failure breakdown");
+    check_invariants(stats);
 }
 
 void test_initial_state() {
@@ -568,6 +583,7 @@ void test_independent_statistics() {
 }
 
 int main() {
+    test_inconsistent_results();
     test_initial_state();
     test_valid_tcp();
     test_valid_udp();

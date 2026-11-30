@@ -20,4 +20,9 @@ std::optional<UDPHeader> parse_udp(
     std::span<const std::uint8_t> datagram
 );
 
+std::optional<UDPHeader> parse_udp(
+    std::span<const std::uint8_t> datagram,
+    std::size_t original_length
+);
+
 }

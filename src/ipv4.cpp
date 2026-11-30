@@ -37,6 +37,13 @@ bool validate_ipv4_checksum(
 std::optional<IPv4Header> parse_ipv4(
     std::span<const std::uint8_t> packet
 ) {
+    return parse_ipv4(packet, packet.size());
+}
+
+std::optional<IPv4Header> parse_ipv4(
+    std::span<const std::uint8_t> packet,
+    std::size_t original_length
+) {
     if (packet.size() < IPV4_MIN_HEADER_SIZE) {
         return std::nullopt;
     }
@@ -63,7 +70,7 @@ std::optional<IPv4Header> parse_ipv4(
     header.total_length = read_uint16_be(packet, 2);
 
     if (header.total_length < header.header_length ||
-        header.total_length > packet.size()) {
+        header.total_length > original_length) {
         return std::nullopt;
     }
 

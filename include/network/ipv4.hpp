@@ -31,4 +31,9 @@ std::optional<IPv4Header> parse_ipv4(
     std::span<const std::uint8_t> packet
 );
 
+std::optional<IPv4Header> parse_ipv4(
+    std::span<const std::uint8_t> packet,
+    std::size_t original_length
+);
+
 }

@@ -19,6 +19,13 @@ std::uint16_t read_uint16_be(
 std::optional<UDPHeader> parse_udp(
     std::span<const std::uint8_t> datagram
 ) {
+    return parse_udp(datagram, datagram.size());
+}
+
+std::optional<UDPHeader> parse_udp(
+    std::span<const std::uint8_t> datagram,
+    std::size_t original_length
+) {
     if (datagram.size() < UDP_HEADER_SIZE) {
         return std::nullopt;
     }
@@ -31,7 +38,7 @@ std::optional<UDPHeader> parse_udp(
     header.checksum = read_uint16_be(datagram, 6);
 
     if (header.length < UDP_HEADER_SIZE ||
-        header.length > datagram.size()) {
+        header.length > original_length) {
         return std::nullopt;
     }
 

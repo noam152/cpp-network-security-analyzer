@@ -24,6 +24,8 @@ struct PacketStatistics {
     std::uint64_t udp_packets = 0;
     std::uint64_t icmp_packets = 0;
 
+    std::uint64_t insufficient_capture = 0;
+    std::uint64_t invalid_results = 0;
     std::uint64_t invalid_ethernet = 0;
     std::uint64_t unsupported_ether_type = 0;
 
