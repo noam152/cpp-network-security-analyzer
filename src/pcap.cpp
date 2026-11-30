@@ -1,5 +1,6 @@
 #include "capture/pcap.hpp"
 
+#include <algorithm>
 #include <array>
 #include <span>
 #include <utility>
@@ -40,6 +41,15 @@ std::uint32_t read_uint32(
     return a | (b << 8) | (c << 16) | (d << 24);
 }
 
+}
+
+std::uint32_t PcapPacket::original_frame_length() const noexcept {
+    return original_length >= fcs_length_bytes ? original_length - fcs_length_bytes : 0;
+}
+
+std::span<const std::uint8_t> PcapPacket::frame_data() const noexcept {
+    // Capture truncation removes a suffix, which can include part or all of the FCS.
+    return std::span{data}.first(std::min<std::size_t>(data.size(), original_frame_length()));
 }
 
 PcapReader::PcapReader(const std::string& filename)
@@ -131,8 +141,16 @@ void PcapReader::read_global_header() {
     header.snap_length =
         read_uint32(buffer, 16, header.byte_order);
 
-    header.link_type =
-        read_uint32(buffer, 20, header.byte_order);
+    const auto link_info = read_uint32(buffer, 20, header.byte_order);
+    header.link_type = link_info & 0xffffu;
+    // Reject R and Reserved3. Ignore the FCS-length nibble unless P is set.
+    if ((link_info & 0x0bff0000u) != 0) {
+        status_ = ReadStatus::InvalidGlobalHeader;
+        return;
+    }
+    if ((link_info & 0x04000000u) != 0) {
+        header.fcs_length_bytes = static_cast<std::uint8_t>((link_info >> 28) * 2);
+    }
 
     if (header.version_major != 2 ||
         header.version_minor != 4) {
@@ -213,7 +231,9 @@ PcapReadResult PcapReader::read_next() {
         return {status_, std::nullopt};
     }
 
-    if (packet.captured_length > packet.original_length ||
+    packet.fcs_length_bytes = global.fcs_length_bytes.value_or(0);
+    if (packet.original_length < packet.fcs_length_bytes ||
+        packet.captured_length > packet.original_length ||
         packet.captured_length > global.snap_length ||
         packet.captured_length > MAX_CAPTURE_SIZE) {
 

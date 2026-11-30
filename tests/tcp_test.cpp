@@ -242,7 +242,7 @@ void test_reserved_bits() {
 
     require(header.has_value(), "Header must exist");
     require(header->header_length == 20, "Incorrect header length");
-    require(header->reserved == 0x0F, "Incorrect reserved bits");
+    require(header->reserved == 0x07, "Incorrect reserved bits");
 }
 }
 
@@ -256,6 +256,14 @@ int main() {
     test_all_flag_combinations();
     test_integer_boundary_values();
     test_reserved_bits();
+    for (const auto flags : {0x00, 0x92}) {
+        auto segment = make_valid_segment();
+        segment[12] = 0x51;
+        segment[13] = flags;
+        const auto tcp = network::parse_tcp(segment);
+        require(tcp && tcp->ae && tcp->reserved == 0 && tcp->flags == flags,
+                "AE must be independent of byte 13 flags and reserved bits");
+    }
 
     std::cout << "All TCP tests passed.\n";
 

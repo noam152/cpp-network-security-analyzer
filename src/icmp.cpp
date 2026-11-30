@@ -38,6 +38,7 @@ std::optional<ICMPHeader> parse_icmp(
             return std::nullopt;
         }
 
+        header.depth = ICMPValidationDepth::EchoHeader;
         header.identifier = read_uint16_be(message, 4);
         header.sequence_number = read_uint16_be(message, 6);
     }

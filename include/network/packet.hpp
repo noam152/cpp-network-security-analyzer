@@ -24,7 +24,8 @@ enum class ParseStatus {
     InvalidUDP,
     InvalidICMP,
     InsufficientCapture,
-    InvalidResult
+    InvalidResult,
+    ICMPCommonHeaderOnly
 };
 
 using TransportHeader = std::variant<

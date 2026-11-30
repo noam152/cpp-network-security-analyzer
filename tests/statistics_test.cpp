@@ -77,6 +77,8 @@ ParsedPacket make_parsed_packet(
 
         case 1:
             packet.transport = network::ICMPHeader{};
+            std::get<network::ICMPHeader>(packet.transport).depth =
+                network::ICMPValidationDepth::EchoHeader;
             break;
 
         default:
@@ -89,7 +91,7 @@ ParsedPacket make_parsed_packet(
 std::uint64_t count_unparsed_statuses(
     const PacketStatistics& stats
 ) {
-    return stats.insufficient_capture + stats.invalid_results + stats.invalid_ethernet
+    return stats.icmp_common_header_only + stats.insufficient_capture + stats.invalid_results + stats.invalid_ethernet
         + stats.unsupported_ether_type
         + stats.invalid_ipv4
         + stats.fragmented_ipv4

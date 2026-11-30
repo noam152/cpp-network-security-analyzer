@@ -19,6 +19,8 @@ enum class ICMPType : std::uint8_t {
     ParameterProblem = 12
 };
 
+enum class ICMPValidationDepth { CommonHeader, EchoHeader };
+
 struct ICMPHeader {
     std::uint8_t type;
     std::uint8_t code;
@@ -26,6 +28,8 @@ struct ICMPHeader {
 
     std::optional<std::uint16_t> identifier;
     std::optional<std::uint16_t> sequence_number;
+
+    ICMPValidationDepth depth = ICMPValidationDepth::CommonHeader;
 
     [[nodiscard]] bool is_type(ICMPType value) const noexcept {
         return type == static_cast<std::uint8_t>(value);

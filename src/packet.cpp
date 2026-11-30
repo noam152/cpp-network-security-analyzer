@@ -14,12 +14,29 @@ constexpr std::uint8_t IP_PROTOCOL_UDP = 17;
 
 constexpr std::uint8_t IPV4_MORE_FRAGMENTS = 0x01;
 
+bool quotes_ipv4(std::uint8_t type) noexcept {
+    switch (static_cast<ICMPType>(type)) {
+        case ICMPType::DestinationUnreachable:
+        case ICMPType::Redirect:
+        case ICMPType::TimeExceeded:
+        case ICMPType::ParameterProblem:
+            return true;
+        default:
+            return false;
+    }
+}
+
 }
 
 ParseStatus ParsedPacket::status() const noexcept {
     if (state_ != ParseStatus::Success) return state_;
     if (!ethernet || ethernet->ether_type != ETHERTYPE_IPV4 || !ipv4)
         return ParseStatus::InvalidResult;
+    if (ipv4->protocol == IP_PROTOCOL_ICMP) {
+        const auto* icmp = std::get_if<ICMPHeader>(&transport);
+        if (icmp && icmp->depth == ICMPValidationDepth::CommonHeader)
+            return ParseStatus::ICMPCommonHeaderOnly;
+    }
     const bool matches =
         (ipv4->protocol == IP_PROTOCOL_TCP && std::holds_alternative<TCPHeader>(transport)) ||
         (ipv4->protocol == IP_PROTOCOL_UDP && std::holds_alternative<UDPHeader>(transport)) ||
@@ -122,6 +139,8 @@ ParsedPacket parse_packet(
         }
 
         case IP_PROTOCOL_ICMP: {
+            const bool short_error = !transport_data.empty() && quotes_ipv4(transport_data[0]) &&
+                payload_size < 8 + IPV4_MIN_HEADER_SIZE;
             const auto icmp = parse_icmp(transport_data);
 
             if (!icmp.has_value()) {
@@ -129,12 +148,22 @@ ParsedPacket parse_packet(
                     (transport_data[0] == 0 || transport_data[0] == 8);
                 result.state_ = missing_header(echo ? ICMP_ECHO_HEADER_SIZE : ICMP_COMMON_HEADER_SIZE,
                                               ParseStatus::InvalidICMP);
-                if (echo && transport_data.size() >= 2 && transport_data[1] != 0)
+                if (short_error || (echo && transport_data.size() >= 2 && transport_data[1] != 0))
                     result.state_ = ParseStatus::InvalidICMP;
                 return result;
             }
 
             result.transport = *icmp;
+            if (icmp->depth == ICMPValidationDepth::CommonHeader) {
+                if (short_error) {
+                    result.state_ = ParseStatus::InvalidICMP;
+                } else if (transport_data.size() < payload_size) {
+                    result.state_ = ParseStatus::InsufficientCapture;
+                } else {
+                    result.state_ = ParseStatus::ICMPCommonHeaderOnly;
+                }
+                return result;
+            }
             break;
         }
 

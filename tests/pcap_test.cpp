@@ -158,6 +158,44 @@ void append_record(
     );
 }
 
+void test_fcs_metadata() {
+    for (const auto order : {ByteOrder::BigEndian, ByteOrder::LittleEndian}) {
+        auto data = make_global_header(order, TimestampPrecision::Microseconds, 64, 0x24000001);
+        for (const auto cap : {64u, 62u, 60u, 58u})
+            append_record(data, order, 0, 0, cap, 64, Bytes(cap, 0x42));
+        append_record(data, order, 0, 0, 2, 2, Bytes(2));
+        const TemporaryFile file(data);
+        capture::PcapReader reader(file.filename());
+        require(reader.global_header() && reader.global_header()->link_type == 1 &&
+                reader.global_header()->fcs_length_bytes == 4, "Ethernet FCS metadata");
+        for (const auto cap : {64u, 62u, 60u, 58u}) {
+            const auto record = reader.read_next();
+            require(record.packet.has_value(), "FCS record missing");
+            const auto& packet = *record.packet;
+            require(packet.data.size() == cap && packet.captured_length == cap &&
+                    packet.original_length == 64, "Keep raw FCS accounting");
+            require(packet.original_frame_length() == 60 &&
+                    packet.frame_data().size() == (cap < 60 ? cap : 60) &&
+                    packet.frame_data().data() == packet.data.data(), "Bounded frame prefix");
+        }
+        require(reader.read_next().status == ReadStatus::InvalidPacketLength, "Impossible FCS length");
+    }
+    for (const auto info : {0x08000001u, 0x00010001u}) {
+        const TemporaryFile file(make_global_header(ByteOrder::LittleEndian,
+            TimestampPrecision::Microseconds, 64, info));
+        require(capture::PcapReader(file.filename()).status() == ReadStatus::InvalidGlobalHeader,
+                "Reserved link metadata");
+    }
+    for (const auto info : {0x20000001u, 0x04000001u}) {
+        const TemporaryFile file(make_global_header(ByteOrder::LittleEndian,
+            TimestampPrecision::Microseconds, 64, info));
+        capture::PcapReader reader(file.filename());
+        require(reader.global_header().has_value(), "Valid metadata");
+        const auto length = reader.global_header()->fcs_length_bytes;
+        require(info == 0x04000001u ? length == 0 : !length, "Explicit zero versus unknown FCS");
+    }
+}
+
 void test_all_pcap_formats() {
     for (const auto order : {
             ByteOrder::LittleEndian,
@@ -657,6 +695,7 @@ void test_packet_parser_integration() {
 }
 
 int main() {
+    test_fcs_metadata();
     test_all_pcap_formats();
     test_multiple_packets();
     test_empty_capture();

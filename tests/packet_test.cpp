@@ -316,6 +316,30 @@ void test_invalid_udp() {
     );
 }
 
+void test_icmp_validation_depth() {
+    using network::ParseStatus;
+    Bytes error(36, 0);
+    error[0] = 3;
+    error[1] = 1;
+    error[8] = 0x45;
+    const auto frame = make_frame(1, error);
+    for (const auto size : {38u, 42u, 70u}) {
+        const auto packet = network::parse_packet(std::span{frame}.first(size), frame.size());
+        require(packet.status() == (size < frame.size() ? ParseStatus::InsufficientCapture
+                                                        : ParseStatus::ICMPCommonHeaderOnly),
+                "Captured ICMP error depth");
+        const auto* header = std::get_if<network::ICMPHeader>(&packet.transport);
+        require(header && header->type == 3 && header->code == 1 &&
+                header->depth == network::ICMPValidationDepth::CommonHeader, "Preserved observations");
+    }
+    error.resize(4);
+    require(network::parse_packet(make_frame(1, error)).status() == ParseStatus::InvalidICMP,
+            "Declared error body too short");
+    error[0] = 255;
+    require(network::parse_packet(make_frame(1, error)).status() == ParseStatus::ICMPCommonHeaderOnly,
+            "Unknown ICMP type");
+}
+
 void test_invalid_icmp() {
     const auto frame = make_frame(1, Bytes(3, 0));
     const auto packet = network::parse_packet(frame);
@@ -459,6 +483,7 @@ int main() {
     test_invalid_tcp();
     test_invalid_udp();
     test_invalid_icmp();
+    test_icmp_validation_depth();
     test_ethernet_padding();
     test_padding_cannot_complete_transport_header();
     test_ipv4_options();

@@ -49,6 +49,9 @@ void PacketStatistics::record(
     }
 
     switch (parsed.status()) {
+        case network::ParseStatus::ICMPCommonHeaderOnly:
+            ++icmp_common_header_only;
+            break;
         case network::ParseStatus::InsufficientCapture:
             ++insufficient_capture;
             break;

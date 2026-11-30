@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <fstream>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,7 @@ struct PcapGlobalHeader {
 
     std::uint32_t snap_length;
     std::uint32_t link_type;
+    std::optional<std::uint8_t> fcs_length_bytes;
 };
 
 struct PcapPacket {
@@ -58,6 +60,10 @@ struct PcapPacket {
     std::uint32_t original_length;
 
     std::vector<std::uint8_t> data;
+    std::uint8_t fcs_length_bytes = 0;
+
+    [[nodiscard]] std::uint32_t original_frame_length() const noexcept;
+    [[nodiscard]] std::span<const std::uint8_t> frame_data() const noexcept;
 };
 
 struct PcapReadResult {

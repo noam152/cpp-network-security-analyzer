@@ -19,7 +19,7 @@ def checksum(data):
 
 def ethernet(payload, ether_type=0x0800):
     destination = bytes.fromhex("AABBCCDDEEFF")
-    source = bytes.fromhex("112233445566")
+    source = bytes.fromhex("022233445566")
 
     return (
         destination
@@ -127,7 +127,7 @@ def arp():
         6,
         4,
         1,
-        bytes.fromhex("112233445566"),
+        bytes.fromhex("022233445566"),
         bytes([192, 168, 1, 10]),
         bytes(6),
         bytes([192, 168, 1, 20]),

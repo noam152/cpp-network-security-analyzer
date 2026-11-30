@@ -32,6 +32,8 @@ struct TCPHeader {
     std::uint16_t window_size;
     std::uint16_t checksum;
     std::uint16_t urgent_pointer;
+    bool ae = false;
+
     [[nodiscard]] bool has_flag(TCPFlag flag) const noexcept {
     return (flags & static_cast<std::uint8_t>(flag)) != 0;
 }

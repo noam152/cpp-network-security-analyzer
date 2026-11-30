@@ -54,7 +54,8 @@ std::optional<TCPHeader> parse_tcp(
     header.sequence_number = read_uint32_be(segment, 4);
     header.acknowledgment_number = read_uint32_be(segment, 8);
 
-    header.reserved = segment[12] & 0x0F;
+    header.reserved = (segment[12] >> 1) & 0x07;
+    header.ae = (segment[12] & 0x01) != 0;
     header.flags = segment[13];
 
     header.window_size = read_uint16_be(segment, 14);
