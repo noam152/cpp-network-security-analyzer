@@ -13,6 +13,7 @@ add_library(network_core STATIC
     src/ethernet.cpp
     src/ipv4.cpp
     src/tcp.cpp
+    src/udp.cpp
 )
 
 target_include_directories(network_core PUBLIC include)
@@ -54,3 +55,11 @@ add_executable(tcp_tests
 target_link_libraries(tcp_tests PRIVATE network_core)
 
 add_test(NAME TCPTests COMMAND tcp_tests)
+
+add_executable(udp_tests
+    tests/udp_test.cpp
+)
+
+target_link_libraries(udp_tests PRIVATE network_core)
+
+add_test(NAME UDPTests COMMAND udp_tests)
