@@ -125,3 +125,156 @@ add_test(
 add_executable(detector_tests tests/detector_test.cpp)
 target_link_libraries(detector_tests PRIVATE network_core)
 add_test(NAME DetectorTests COMMAND detector_tests)
+
+add_executable(
+    parser_fuzz_tests
+    tests/fuzz/parser_fuzz_test.cpp
+)
+
+target_link_libraries(
+    parser_fuzz_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME ParserFuzzTests
+    COMMAND parser_fuzz_tests
+)
+
+set_tests_properties(
+    ParserFuzzTests
+    PROPERTIES TIMEOUT 120
+)
+
+add_executable(
+    structured_fuzz_tests
+    tests/fuzz/structured_fuzz_test.cpp
+)
+
+target_link_libraries(
+    structured_fuzz_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME StructuredFuzzTests
+    COMMAND structured_fuzz_tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/sample_traffic.pcap"
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/security_traffic.pcap"
+)
+
+set_tests_properties(
+    StructuredFuzzTests
+    PROPERTIES TIMEOUT 120
+)
+
+add_executable(
+    pcap_fuzz_tests
+    tests/fuzz/pcap_fuzz_test.cpp
+)
+
+target_link_libraries(
+    pcap_fuzz_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME PCAPFuzzTests
+    COMMAND pcap_fuzz_tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/sample_traffic.pcap"
+)
+
+set_tests_properties(
+    PCAPFuzzTests
+    PROPERTIES TIMEOUT 120
+)
+
+add_executable(
+    protocol_fuzz_tests
+    tests/fuzz/protocol_fuzz_test.cpp
+)
+
+target_link_libraries(
+    protocol_fuzz_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME ProtocolFuzzTests
+    COMMAND protocol_fuzz_tests
+)
+
+set_tests_properties(
+    ProtocolFuzzTests
+    PROPERTIES TIMEOUT 120
+)
+
+add_executable(
+    detector_stress_tests
+    tests/fuzz/detector_stress_test.cpp
+)
+
+target_link_libraries(
+    detector_stress_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME DetectorStressTests
+    COMMAND detector_stress_tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/security_traffic.pcap"
+)
+
+set_tests_properties(
+    DetectorStressTests
+    PROPERTIES TIMEOUT 120
+)
+
+option(
+    ENABLE_LIBFUZZER
+    "Build coverage-guided fuzzing targets"
+    OFF
+)
+
+if(ENABLE_LIBFUZZER)
+
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR
+            "LibFuzzer requires the Clang compiler"
+        )
+    endif()
+
+    target_compile_options(
+        network_core PRIVATE
+        -fsanitize=fuzzer-no-link,address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=all
+    )
+
+    target_link_options(
+        network_core INTERFACE
+        -fsanitize=fuzzer-no-link,address,undefined
+    )
+
+    add_executable(
+        packet_fuzzer
+        tests/fuzz/packet_fuzzer.cpp
+    )
+
+    target_link_libraries(
+        packet_fuzzer PRIVATE network_core
+    )
+
+    target_compile_options(
+        packet_fuzzer PRIVATE
+        -fsanitize=fuzzer-no-link,address,undefined
+        -fno-omit-frame-pointer
+        -fno-sanitize-recover=all
+    )
+
+    target_link_options(
+        packet_fuzzer PRIVATE
+        -fsanitize=fuzzer,address,undefined
+    )
+
+endif()
