@@ -13,3 +13,7 @@ cmake-build-*/
 # Debug artifacts
 *.core
 core
+
+# Python bytecode and cache
+__pycache__/
+*.pyc
