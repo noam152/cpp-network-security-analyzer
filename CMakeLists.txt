@@ -278,3 +278,116 @@ if(ENABLE_LIBFUZZER)
     )
 
 endif()
+
+set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+
+find_package(Threads REQUIRED)
+
+target_sources(
+    network_core
+    PRIVATE
+        src/parallel_processor.cpp
+)
+
+target_link_libraries(
+    network_core
+    PUBLIC
+        Threads::Threads
+)
+
+add_executable(
+    blocking_queue_tests
+    tests/blocking_queue_test.cpp
+)
+
+target_link_libraries(
+    blocking_queue_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME BlockingQueueTests
+    COMMAND blocking_queue_tests
+)
+
+set_tests_properties(
+    BlockingQueueTests
+    PROPERTIES TIMEOUT 60
+)
+
+add_executable(
+    thread_pool_tests
+    tests/thread_pool_test.cpp
+)
+
+target_link_libraries(
+    thread_pool_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME ThreadPoolTests
+    COMMAND thread_pool_tests
+)
+
+set_tests_properties(
+    ThreadPoolTests
+    PROPERTIES TIMEOUT 60
+)
+
+add_executable(
+    ordered_results_tests
+    tests/ordered_results_test.cpp
+)
+
+target_link_libraries(
+    ordered_results_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME OrderedResultsTests
+    COMMAND ordered_results_tests
+)
+
+set_tests_properties(
+    OrderedResultsTests
+    PROPERTIES TIMEOUT 60
+)
+
+add_executable(
+    parallel_processor_tests
+    tests/parallel_processor_test.cpp
+)
+
+target_link_libraries(
+    parallel_processor_tests
+    PRIVATE network_core
+)
+
+add_test(
+    NAME ParallelProcessorTests
+    COMMAND parallel_processor_tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/sample_traffic.pcap"
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/security_traffic.pcap"
+)
+
+set_tests_properties(
+    ParallelProcessorTests
+    PROPERTIES TIMEOUT 120
+)
+
+add_test(
+    NAME ParallelCLIIntegrationTests
+    COMMAND
+        "${Python3_EXECUTABLE}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/parallel_cli_test.py"
+        "$<TARGET_FILE:network_analyzer>"
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/sample_traffic.pcap"
+        "${CMAKE_CURRENT_SOURCE_DIR}/samples/security_traffic.pcap"
+)
+
+set_tests_properties(
+    ParallelCLIIntegrationTests
+    PROPERTIES TIMEOUT 120
+)

@@ -251,11 +251,20 @@ class CLIIntegrationTests(unittest.TestCase):
         )
 
     def test_arguments(self):
-        for args in ([], ["first", "second"]):
-            self.assertIn(
-                "Usage:",
-                self.invoke(*args, code=1),
-            )
+        self.assertIn(
+            "Usage:",
+            self.invoke(code=1),
+        )
+
+        self.assertIn(
+            "Usage:",
+            self.invoke(
+                "first",
+                "second",
+                code=1,
+                stderr="Multiple capture files specified",
+            ),
+        )
 
         self.assertIn(
             "Usage:",
