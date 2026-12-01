@@ -19,6 +19,7 @@ add_library(network_core STATIC
     src/packet.cpp
     src/pcap.cpp
     src/statistics.cpp
+    src/security_report.cpp
 )
 
 target_include_directories(network_core PUBLIC include)

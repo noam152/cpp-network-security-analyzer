@@ -9,6 +9,7 @@
 #include "security/sliding_window.hpp"
 #include "security/unique_port_window.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
@@ -21,6 +22,12 @@ struct DetectorStatistics {
     std::uint64_t invalid_timestamps = 0;
     std::uint64_t out_of_order_packets = 0;
     std::uint64_t generated_alerts = 0;
+
+    std::uint64_t state_limit_drops = 0;
+    std::uint64_t event_limit_drops = 0;
+
+    std::size_t tracked_states = 0;
+    std::size_t tracked_events = 0;
 };
 
 class SecurityDetector {
@@ -51,10 +58,40 @@ private:
         bool alert_active = false;
     };
 
+    void detect_port_scan(
+        std::uint64_t timestamp_ns,
+        const network::ParsedPacket& parsed,
+        std::vector<SecurityAlert>& alerts
+    );
+
+    void detect_syn_flood(
+        std::uint64_t timestamp_ns,
+        const network::ParsedPacket& parsed,
+        std::vector<SecurityAlert>& alerts
+    );
+
+    void detect_icmp_flood(
+        std::uint64_t timestamp_ns,
+        const network::ParsedPacket& parsed,
+        std::vector<SecurityAlert>& alerts
+    );
+
+    void detect_malformed_traffic(
+        std::uint64_t timestamp_ns,
+        const network::ParsedPacket& parsed,
+        std::vector<SecurityAlert>& alerts
+    );
+
+    void cleanup_inactive_states(
+        std::uint64_t timestamp_ns
+    );
+
     DetectorConfig config_;
     DetectorStatistics statistics_;
 
     std::optional<std::uint64_t> last_timestamp_;
+
+    std::size_t packets_since_cleanup_ = 0;
 
     std::unordered_map<
         IpPair,

@@ -1,6 +1,8 @@
 #include "analysis/statistics.hpp"
 #include "capture/pcap.hpp"
 #include "network/packet.hpp"
+#include "security/detector.hpp"
+#include "security/report.hpp"
 
 #include <cstdlib>
 #include <exception>
@@ -134,9 +136,21 @@ void print_statistics(
 
     std::cout << "\nUnparsed packet breakdown:\n";
 
-    print_metric("Insufficient capture:", stats.insufficient_capture);
-    print_metric("ICMP common header only:", stats.icmp_common_header_only);
-    print_metric("Invalid parse result:", stats.invalid_results);
+    print_metric(
+        "Insufficient capture:",
+        stats.insufficient_capture
+    );
+
+    print_metric(
+        "ICMP common header only:",
+        stats.icmp_common_header_only
+    );
+
+    print_metric(
+        "Invalid parse result:",
+        stats.invalid_results
+    );
+
     print_metric("Invalid Ethernet:", stats.invalid_ethernet);
 
     print_metric(
@@ -169,14 +183,19 @@ int analyze_file(const char* filename) {
         return EXIT_FAILURE;
     }
 
+    const auto& header = *reader.global_header();
+
     std::cout
         << "Network Security Analyzer\n"
         << "=========================\n"
         << "File: " << filename << '\n';
 
-    print_global_header(*reader.global_header());
+    print_global_header(header);
 
     analysis::PacketStatistics statistics;
+    security::SecurityDetector detector;
+
+    std::cout << '\n';
 
     while (true) {
         const auto result = reader.read_next();
@@ -197,18 +216,43 @@ int analyze_file(const char* filename) {
 
             print_statistics(statistics);
 
+            security::print_security_report(
+                std::cout,
+                detector.statistics()
+            );
+
             return EXIT_FAILURE;
         }
 
         const auto& captured = *result.packet;
 
-        const auto parsed =
-            network::parse_packet(captured.frame_data(), captured.original_frame_length());
+        const auto parsed = network::parse_packet(
+            captured.frame_data(),
+            captured.original_frame_length()
+        );
 
         statistics.record(captured, parsed);
+
+        const auto alerts = detector.process(
+            captured,
+            parsed,
+            header.timestamp_precision
+        );
+
+        for (const auto& alert : alerts) {
+            security::print_alert(
+                std::cout,
+                alert
+            );
+        }
     }
 
     print_statistics(statistics);
+
+    security::print_security_report(
+        std::cout,
+        detector.statistics()
+    );
 
     std::cout
         << "\nAnalysis completed successfully.\n";

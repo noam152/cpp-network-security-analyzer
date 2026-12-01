@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 namespace security {
@@ -26,6 +27,12 @@ struct DetectorConfig {
     RuleConfig malformed_traffic{
         20, std::chrono::seconds{10}
     };
+
+    std::size_t max_states_per_rule = 1'024;
+
+    std::size_t max_total_events = 262'144;
+
+    std::size_t cleanup_interval_packets = 1'024;
 };
 
 }
