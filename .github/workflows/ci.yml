@@ -1,0 +1,129 @@
+name: C++ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test (${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+            -DENABLE_LIBFUZZER=OFF \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic"
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Run tests
+        run: |
+          ctest --test-dir build \
+            --parallel 2 \
+            --output-on-failure
+
+  sanitizers:
+    name: AddressSanitizer and UndefinedBehaviorSanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build-sanitized \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DENABLE_LIBFUZZER=OFF \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+
+      - name: Build
+        run: cmake --build build-sanitized --parallel 2
+
+      - name: Run sanitizer tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          ctest --test-dir build-sanitized \
+            --parallel 2 \
+            --output-on-failure
+
+  thread-sanitizer:
+    name: ThreadSanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build-tsan \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DENABLE_LIBFUZZER=OFF \
+            -DCMAKE_CXX_FLAGS="-Wall -Wextra -Wpedantic -fsanitize=thread -fno-omit-frame-pointer -fno-pie -no-pie"
+
+      - name: Build
+        run: cmake --build build-tsan --parallel 2
+
+      - name: Run concurrency tests
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          ctest --test-dir build-tsan \
+            -R 'BlockingQueue|ThreadPool|OrderedResults|Parallel' \
+            --output-on-failure
+
+  fuzz-testing:
+    name: LibFuzzer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S . -B build-fuzz \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DENABLE_LIBFUZZER=ON
+
+      - name: Build
+        run: cmake --build build-fuzz --parallel 2
+
+      - name: Run tests
+        run: |
+          ctest --test-dir build-fuzz \
+            --parallel 2 \
+            --output-on-failure
+
+      - name: Run LibFuzzer
+        run: |
+          ./build-fuzz/packet_fuzzer \
+            -runs=100000 \
+            -max_len=4096 \
+            -timeout=5
